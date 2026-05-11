@@ -1,0 +1,116 @@
+# 1. Load the background image
+# Replace with the name of your library file (e.g., 'received_836993658930381.webp')
+background_image = pygame.image.load("your_library_background.webp").convert()
+
+# 2. Draw it in your game loop
+screen.blit(background_image, (0, 0)) # Draw it at the top-left corner
+# Then draw your character, text, etc. over it.
+import pygame
+import sys
+
+# --- Game Setup ---
+SCREEN_WIDTH = 800
+SCREEN_HEIGHT = 600
+pygame.init()
+screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+clock = pygame.time.Clock()
+
+# --- Load Assets (Replace with your actual filenames) ---
+# Remember Step 1 for transparency!
+# character_image = pygame.image.load("...")
+# character_image.set_colorkey((0, 0, 0))
+# background_image = pygame.image.load("...")
+
+# For this example, we will use simple placeholders.
+background_image = pygame.Surface((1600, 1200)) # Larger than the screen for scrolling
+background_image.fill((50, 50, 80)) # A dusty blue color
+
+# A placeholder character sprite
+character_image = pygame.Surface((50, 50))
+character_image.fill((100, 255, 100)) # A green square
+
+# --- Game Variables ---
+player_rect = character_image.get_rect()
+player_rect.center = (400, 300) # Starting world coordinates
+player_speed = 5
+
+map_width = background_image.get_width()
+map_height = background_image.get_height()
+
+# --- Camera Logic ---
+class Camera:
+    def __init__(self, width, height):
+        self.camera_rect = pygame.Rect(0, 0, width, height)
+        self.width = width
+        self.height = height
+
+    def apply(self, entity_rect):
+        """Returns the entity's rectangle shifted by the camera's offset."""
+        # move the entity's position by the camera's current top-left coordinate
+        return entity_rect.move(self.camera_rect.topleft)
+
+    def update(self, target_rect):
+        """Centers the camera on the target (player) and clamps it to map bounds."""
+        # 1. Calculate ideal centered position (world coordinates)
+        # We want the player's center to be at the screen's center
+        x = -target_rect.centerx + int(SCREEN_WIDTH / 2)
+        y = -target_rect.centery + int(SCREEN_HEIGHT / 2)
+
+        # 2. Add the vertical offset (the requested "camera height" adjustment)
+        # Instead of centering perfectly, we subtract some amount from 'y'
+        # to shift the character LOWER on the screen and the background HIGHER.
+        offset_percentage = 0.15 # Let's use 15% as an average of your 10-20% request
+        y -= int(SCREEN_HEIGHT * offset_percentage)
+
+        # 3. Clamp the camera rect so it doesn't scroll past the edge of the map image.
+        # This keeps the map anchored.
+        x = min(0, x) # Clamp left edge
+        y = min(0, y) # Clamp top edge
+        x = max(-(self.width - SCREEN_WIDTH), x) # Clamp right edge
+        y = max(-(self.height - SCREEN_HEIGHT), y) # Clamp bottom edge
+
+        # 4. Set the camera's rect. The blit function uses this rect's topleft coordinate.
+        self.camera_rect = pygame.Rect(x, y, self.width, self.height)
+
+# --- Initialize Camera ---
+camera = Camera(map_width, map_height)
+
+# --- Game Loop ---
+running = True
+while running:
+    # 1. Process Events (Input)
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+    # A minimal movement system for demonstration
+    keys = pygame.key.get_pressed()
+    if keys[pygame.K_LEFT]: player_rect.x -= player_speed
+    if keys[pygame.K_RIGHT]: player_rect.x += player_speed
+    if keys[pygame.K_UP]: player_rect.y -= player_speed
+    if keys[pygame.K_DOWN]: player_rect.y += player_speed
+
+    # Clamp player to map bounds
+    player_rect.x = max(0, min(map_width - player_rect.width, player_rect.x))
+    player_rect.y = max(0, min(map_height - player_rect.height, player_rect.y))
+
+    # 2. Update (Camera)
+    camera.update(player_rect)
+
+    # 3. Draw Scene
+    screen.fill((0, 0, 0)) # Clean screen
+
+    # We use the camera's rect top-left for the background
+    # This blit draws the background in 'world' coordinates relative to the screen.
+    screen.blit(background_image, camera.camera_rect.topleft)
+
+    # We move the player rect by the camera to get their 'screen' position
+    player_screen_rect = camera.apply(player_rect)
+    screen.blit(character_image, player_screen_rect)
+
+    # 4. Update Display
+    pygame.display.flip()
+    clock.tick(60)
+
+pygame.quit()
+sys.exit()
